@@ -360,6 +360,17 @@ function cleanDesc(s, parts) {
   return cap(t.trim());
 }
 
+// Frase com mais de um saldo ("saldo da conta 1.250 e investimentos 7 mil"): devolve as partes,
+// uma frase por saldo, ou null quando não for esse caso. Quem chama interpreta e aplica uma de cada vez,
+// para a segunda parte já enxergar a conta criada pela primeira.
+export function splitBalances(raw) {
+  const parts = String(raw).split(/\s*(?:[,;]|\be\b|\btamb[eé]m\b)\s*(?=(?:(?:o|a|os|as|meu|minha|meus|minhas)\s+)?(?:saldo|investimentos?\b|poupan[cç]a|carteira|dinheiro em m[aã]os|tenho\b))/i).map(x => x.trim()).filter(Boolean);
+  if (parts.length < 2) return null;
+  // "poupança 2 mil" ou "carteira 150" sem a palavra saldo
+  const fixed = parts.map(p => { const r = parse(p); return r || !findAmount(p) ? p : 'saldo ' + p; });
+  return fixed.every(p => parse(p)?.action === 'balance') ? fixed : null;
+}
+
 // Devolve { action, ... } ou null quando a frase não é sobre dinheiro
 export function parse(raw, opts = {}) {
   const s = raw.trim(), n = norm(s);

@@ -672,7 +672,7 @@ button.kpi{text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%}
   .ftool>.seg button{flex:1;justify-content:center}
   .fstats{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
   .fstats>div{padding:10px}
-  .fstats b{font-size:15px}
+  .fstats b{font-size:clamp(12px,3.6vw,15px);letter-spacing:-.02em;white-space:nowrap}
   .fstats small{font-size:12px}
   .fbars{height:160px}
   .fb small{font-size:10px}
@@ -683,4 +683,7 @@ button.kpi{text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%}
   .li .btn.sm{padding:0 10px}
   .pfin .fstats{grid-template-columns:repeat(2,minmax(0,1fr))}
   .fc-sum b{font-size:22px}
+  .facct{flex-wrap:wrap;row-gap:6px}
+  .facct .li-main{flex:1 1 calc(100% - 50px);min-width:0}
+  .facct .amt{margin-left:46px;margin-right:auto;font-size:16px}
 }

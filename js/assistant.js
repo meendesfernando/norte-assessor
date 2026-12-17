@@ -198,6 +198,17 @@ function finGoal() {
     ...(ne.length ? [B.list('Onde dá para cortar', ne.slice(0, 5).map(x => txItem(x.tx)))] : []), B.actions([{ label: 'Abrir finanças', a: 'go:financas' }])];
 }
 export function finReply(raw) {
+  const many = F.splitBalances(raw);
+  if (many) {
+    const done = many.map(p => {
+      const r = F.parse(p);
+      let a = r.acct;
+      if (!a) a = store.add('acct', { title: r.name, kind: r.kind, balance: 0, updated: Date.now(), hist: [] }, `O assessor criou a conta “${r.name}”`);
+      F.setBalance(a.id, r.value);
+      return a;
+    });
+    return [B.text(`Atualizei ${done.length} saldos: ${done.map(a => `**${a.title}** ${F.brl(a.balance)}`).join(', ')}. ${finBalance()[0].v}`), ...done.map(a => B.created('acct', a.id))];
+  }
   const r = F.parse(raw);
   if (!r) return null;
   switch (r.action) {

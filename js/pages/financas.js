@@ -60,7 +60,7 @@ function resumo() {
   return `
     <section class="kpis">
       <div class="kpi"><small>${ic('entrada')}Recebido</small><b class="pos">${esc(F.brlShort(m.inc))}</b><span>${esc(F.brl(m.inc))}</span></div>
-      <div class="kpi"><small>${ic('saida')}Gasto</small><b>${esc(F.brlShort(m.out))}</b><span>${m.cardOut ? `${esc(F.brl(m.cardOut))} em faturas` : esc(F.brl(m.out))}</span></div>
+      <div class="kpi"><small>${ic('saida')}Gasto</small><b>${esc(F.brlShort(m.out))}</b><span>${m.cardOut ? `Inclui ${esc(F.brl(m.cardOut))} das faturas que vencem no mês` : esc(F.brl(m.out))}</span></div>
       <div class="kpi"><small>${ic('financas')}Saldo do mês</small><b class="${m.bal < 0 ? 'neg' : ''}">${esc(F.brlShort(m.bal))}</b><span>${m.billsOpen ? `Sobra prevista ${esc(F.brl(m.proj))}` : m.bal >= 0 ? 'Recebeu mais do que gastou' : 'Gastou mais do que recebeu'}</span></div>
       <button class="kpi" data-act="f-goal" type="button"><small>${ic('cofre')}Meta de economia</small>${g.goal ? `<b>${g.pct}%</b><div class="bar ${g.state}"><i style="width:${g.pct}%"></i></div><span>${esc(F.brl(Math.max(0, m.proj)))} de ${esc(F.brl(g.goal))}</span>` : `<b class="muted-b">—</b><span class="up">Definir meta</span>`}</button>
     </section>
@@ -135,7 +135,7 @@ function lancamentos() {
       const ds = F.sumTx(items);
       return `<section class="card fday"><h3><span>${esc(fmtDay(d))}${period !== 'dia' ? ` · ${esc(fmtLong(d).split(', ')[0].toLowerCase())}` : ''}</span><small>${ds.inc ? `<em class="pos">+ ${esc(F.brl(ds.inc))}</em>` : ''}${ds.out ? `<em>− ${esc(F.brl(ds.out))}</em>` : ''}</small></h3><div class="list">${items.map(tx => txRow(tx)).join('')}</div></section>`;
     }).join('') : `<div class="card">${ui.empty('financas', 'Nada registrado', period === 'dia' ? 'Nenhum gasto ou recebimento neste dia.' : 'Nenhum lançamento neste período.', `<button class="btn pri" data-act="f-new" data-type="saida">${ic('mais')}Registrar gasto</button>`)}</div>`}
-    ${period !== 'mes' && list.some(x => x.card) ? '<p class="hint fnote">Compras no cartão aparecem aqui pela data da compra, com o valor total.</p>' : ''}`;
+    ${list.some(x => x.card) ? '<p class="hint fnote">Aqui, compras no cartão contam pela data da compra, com o valor total. No Resumo, elas contam pela parcela, no mês em que a fatura vence (quando o dinheiro sai). Por isso os totais podem ser diferentes.</p>' : ''}`;
 }
 
 function cartoes() {
@@ -185,7 +185,7 @@ function saldos() {
     ${statLine([['Conta e dinheiro', F.brl(t.corrente)], ['Investimentos', F.brl(t.invest), 'pos'], ['Total', F.brl(t.total)]])}
     <section class="card">${S.accounts.length ? `<div class="list">${S.accounts.map(a => {
       const h = a.hist || [], prev = h.length > 1 ? h[h.length - 2].v : null, d = prev === null ? null : F.r2(a.balance - prev);
-      return `<div class="li" data-act="f-acct-edit" data-id="${a.id}"><span class="f-ic ${a.kind === 'investimento' || a.kind === 'poupanca' ? 'entrada' : 'bill'}">${ic(a.kind === 'investimento' || a.kind === 'poupanca' ? 'cofre' : 'financas')}</span>
+      return `<div class="li facct" data-act="f-acct-edit" data-id="${a.id}"><span class="f-ic ${a.kind === 'investimento' || a.kind === 'poupanca' ? 'entrada' : 'bill'}">${ic(a.kind === 'investimento' || a.kind === 'poupanca' ? 'cofre' : 'financas')}</span>
         <div class="li-main"><div class="li-title">${esc(a.title)}</div><div class="li-meta"><span>${esc(F.ACCT_KINDS[a.kind])}</span><span>Atualizado ${esc(relTime(a.updated))}</span>${d ? `<span class="${d > 0 ? 'pos' : 'neg'}">${d > 0 ? '+' : '−'} ${esc(F.brl(Math.abs(d)))}</span>` : ''}</div></div>
         <b class="amt">${esc(F.brl(a.balance))}</b><button class="btn sm" data-act="f-bal" data-id="${a.id}">Atualizar</button></div>`;
     }).join('')}</div>` : ui.empty('cofre', 'Nenhum saldo registrado', 'Registre o saldo da conta corrente e dos investimentos para acompanhar o total.', `<button class="btn pri" data-act="f-acct-new">${ic('mais')}Adicionar</button>`)}</section>
@@ -211,6 +211,13 @@ function paint() {
 function quick(text) {
   if (!text.trim()) return;
   const inp = viewEl?.querySelector('#fq');
+  const many = F.splitBalances(text);
+  if (many) {
+    if (inp) inp.value = '';
+    const done = many.map(p => applyBalance(F.parse(p), true));
+    ui.toast(`Saldos atualizados: ${done.map(a => `${a.title} ${F.brl(a.balance)}`).join(' · ')}`);
+    return;
+  }
   const r = F.parse(text, { loose: true });
   if (r && r.action.startsWith('q-')) { import('./assessor.js').then(m => { m.default.ask(text); location.hash = 'assessor'; }); return; }
   if (inp) inp.value = '';
@@ -224,11 +231,11 @@ function quick(text) {
   else if (r.action === 'balance') { applyBalance(r); }
   else if (r.action === 'bill') { const b = store.add('bill', { title: r.title, amount: F.r2(r.amount), day: r.day, cat: r.cat, start: F.thisMonth() }); ui.toast(`Conta mensal “${b.title}” criada, todo dia ${b.day}`); }
 }
-export function applyBalance(r) {
+export function applyBalance(r, quiet) {
   let a = r.acct;
   if (!a) a = store.add('acct', { title: r.name, kind: r.kind, balance: 0, updated: Date.now(), hist: [] });
   F.setBalance(a.id, r.value);
-  ui.toast(`Saldo de “${a.title}”: ${F.brl(r.value)}`);
+  if (!quiet) ui.toast(`Saldo de “${a.title}”: ${F.brl(r.value)}`);
   return a;
 }
 function afterAdd(tx) {
