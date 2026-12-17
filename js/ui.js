@@ -229,5 +229,5 @@ export function editGoal(id) {
 }
 export function delWithUndo(k, id) {
   const undo = store.remove(k, id);
-  if (undo) toast(`${{ task: 'Tarefa', event: 'Compromisso', note: 'Nota', goal: 'Meta' }[k]} excluída`, { action: 'Desfazer', onAction: undo, ms: 6000 });
+  if (undo) toast(`${{ task: 'Tarefa', event: 'Compromisso', note: 'Nota', goal: 'Meta', tx: 'Lançamento', bill: 'Conta', acct: 'Conta', card: 'Cartão' }[k]} excluída`, { action: 'Desfazer', onAction: undo, ms: 6000 });
 }

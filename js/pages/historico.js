@@ -5,7 +5,7 @@ import { ic } from '../icons.js';
 import * as ui from '../ui.js';
 import { actIcon } from './painel.js';
 
-const TYPES = [['', 'Tudo'], ['tarefa', 'Tarefas'], ['agenda', 'Agenda'], ['nota', 'Notas'], ['meta', 'Metas'], ['foco', 'Foco'], ['assessor', 'Assessor'], ['sistema', 'Sistema']];
+const TYPES = [['', 'Tudo'], ['tarefa', 'Tarefas'], ['agenda', 'Agenda'], ['nota', 'Notas'], ['meta', 'Metas'], ['financas', 'Finanças'], ['foco', 'Foco'], ['assessor', 'Assessor'], ['sistema', 'Sistema']];
 let type = '', q = '', limit = 60;
 
 function body() {

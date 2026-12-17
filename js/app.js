@@ -15,15 +15,19 @@ import analises from './pages/analises.js';
 import foco from './pages/foco.js';
 import historico from './pages/historico.js';
 import perfil from './pages/perfil.js';
+import financas, { editTx, editBill, editAcct, editCard } from './pages/financas.js';
+import * as F from './finance.js';
+import { start as startSync, syncState } from './sync.js';
+import * as supa from './supa.js';
 
-const PAGES = { painel, assessor, tarefas, agenda, metas, notas, analises, foco, historico, perfil };
+const PAGES = { painel, financas, assessor, tarefas, agenda, metas, notas, analises, foco, historico, perfil };
 const NAV = [
-  { group: 'Principal', items: ['painel', 'assessor'] },
+  { group: 'Principal', items: ['painel', 'financas', 'assessor'] },
   { group: 'Ferramentas', items: ['tarefas', 'agenda', 'metas', 'notas', 'analises', 'foco'] },
   { group: 'Conta', items: ['historico', 'perfil'] },
 ];
-const ICON = { painel: 'painel', assessor: 'assessor', tarefas: 'tarefas', agenda: 'agenda', metas: 'metas', notas: 'notas', analises: 'analises', foco: 'foco', historico: 'historico', perfil: 'ajustes' };
-const TABS = ['painel', 'assessor', 'tarefas', 'agenda'];
+const ICON = { painel: 'painel', financas: 'financas', assessor: 'assessor', tarefas: 'tarefas', agenda: 'agenda', metas: 'metas', notas: 'notas', analises: 'analises', foco: 'foco', historico: 'historico', perfil: 'ajustes' };
+const TABS = ['painel', 'financas', 'assessor', 'tarefas'];
 
 let current = null;
 const view = $('#view');
@@ -61,6 +65,8 @@ function updateBadges() {
   const set = (id, v, bad) => { const el = $(`[data-cnt="${id}"]`); if (el) { el.textContent = v || ''; el.classList.toggle('bad', !!bad); } };
   set('tarefas', s.overdue.length || s.todayTasks.length, s.overdue.length);
   set('agenda', s.events.length);
+  const due = F.upcoming(3);
+  set('financas', due.length, due.some(u => u.late));
   updateTimerChip();
 }
 
@@ -140,18 +146,21 @@ function renderResults(q) {
   const groups = [];
   const add = (title, items) => items.length && groups.push({ title, items });
   const actions = [
+    { icon: 'saida', t: 'Registrar gasto', s: 'Ação', run: () => editTx(null, { type: 'saida' }) },
+    { icon: 'entrada', t: 'Registrar recebimento', s: 'Ação', run: () => editTx(null, { type: 'entrada' }) },
     { icon: 'mais', t: 'Nova tarefa', s: 'Ação', run: () => ui.editTask() },
     { icon: 'agenda', t: 'Novo compromisso', s: 'Ação', run: () => ui.editEvent() },
     { icon: 'notas', t: 'Nova nota', s: 'Ação', run: () => ui.editNote() },
     { icon: 'foco', t: 'Iniciar sessão de foco', s: 'Ação', run: () => go('foco') },
   ];
   if (n) actions.unshift({ icon: 'assessor', t: `Perguntar ao assessor: “${q.trim()}”`, s: 'Assessor', run: () => { assessor.ask(q.trim()); go('assessor'); } });
-  add('Ações', actions.filter(a => !n || a.s === 'Assessor' || hit(a.t)).slice(0, n ? 3 : 4));
+  add('Ações', actions.filter(a => !n || a.s === 'Assessor' || hit(a.t)).slice(0, n ? 3 : 5));
   add('Páginas', Object.entries(PAGES).filter(([, p]) => hit(p.title, p.keys || '')).map(([id, p]) => ({ icon: ICON[id], t: p.title, s: 'Página', run: () => go(id) })).slice(0, n ? 4 : 10));
   if (n) {
     add('Tarefas', S.tasks.filter(x => hit(x.title, x.notes, x.project)).sort((a, b) => (a.status === 'done') - (b.status === 'done')).slice(0, 6).map(x => ({ icon: 'tarefas', t: x.title, s: `${x.status === 'done' ? 'Concluída' : x.due ? fmtDay(x.due) : 'Sem prazo'} · ${x.project}`, run: () => ui.editTask(x.id) })));
     add('Agenda', S.events.filter(e => hit(e.title, e.place)).slice(0, 5).map(e => ({ icon: 'agenda', t: e.title, s: `${fmtDay(e.date)} às ${e.time}`, run: () => ui.editEvent(e.id) })));
     add('Notas', S.notes.filter(x => hit(x.title, x.body, x.tag)).slice(0, 5).map(x => ({ icon: 'notas', t: x.title, s: x.tag, run: () => ui.editNote(x.id) })));
+    add('Finanças', S.tx.filter(x => hit(x.title, x.cat, x.from)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6).map(x => ({ icon: x.type === 'entrada' ? 'entrada' : 'saida', t: x.title, s: `${x.type === 'entrada' ? '+' : '−'} ${F.brl(x.amount)} · ${fmtDay(x.date)} · ${x.cat}`, run: () => editTx(x.id) })));
     add('Metas', S.goals.filter(g => hit(g.title, g.area)).slice(0, 4).map(g => ({ icon: 'metas', t: g.title, s: `${Math.round(g.current / g.target * 100)}% concluída`, run: () => ui.editGoal(g.id) })));
     add('Conversas', S.chats.filter(c => hit(c.title)).slice(0, 4).map(c => ({ icon: 'conversa', t: c.title, s: relTime(c.updated), run: () => { store.commit(s => { s.activeChat = c.id; }); go('assessor'); } })));
   }
@@ -214,10 +223,13 @@ const ACTIONS = {
   'goal-edit': el => ui.editGoal(el.dataset.id),
   'goal-new': () => ui.editGoal(),
   'open-ref': el => openRef([el.dataset.kind, el.dataset.id]),
+  'cloud-in': () => supa.loginModal(),
+  'cloud-out': () => supa.signOut().then(() => ui.toast('Você saiu. Os dados continuam neste aparelho.')),
+  'cloud-sync': () => supa.syncNow(),
 };
 export function openRef([k, id]) {
   if (!store.find(k, id)) { ui.toast('Este item não existe mais'); return; }
-  ({ task: ui.editTask, event: ui.editEvent, note: ui.editNote, goal: ui.editGoal })[k](id);
+  ({ task: ui.editTask, event: ui.editEvent, note: ui.editNote, goal: ui.editGoal, tx: editTx, bill: editBill, acct: editAcct, card: editCard })[k](id);
 }
 
 document.addEventListener('click', e => {
@@ -258,4 +270,7 @@ route();
 setInterval(tick, 1000);
 setInterval(updateBadges, 60000);
 getSample().then(() => { if (current === 'assessor' || current === 'perfil') rerender(); });
+// Dentro do claude.ai: nuvem do artifact. Fora dele (GitHub Pages, localhost): conta no Supabase.
+if (window.claude && typeof window.claude.use === 'function') startSync(() => { if (syncState.status === 'error') ui.toast('Não foi possível sincronizar agora. Os dados seguem salvos neste aparelho.'); });
+else supa.start(() => { if (current === 'perfil') rerender(); });
 export { aiState };

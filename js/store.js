@@ -1,5 +1,6 @@
 // Estado da aplicação, persistência local, ações e dados derivados.
 import { uid, today, addDays, parseISO, tsAt, diffDays, isoOf, fmtDay } from './util.js';
+import { defaultCards, baseFin, purgeDemo, finNotifs } from './finance.js';
 
 const KEY = 'norte.v1';
 let S = null;
@@ -9,9 +10,9 @@ export const st = () => S;
 export const subscribe = f => (subs.add(f), () => subs.delete(f));
 const emit = () => subs.forEach(f => { try { f(); } catch (e) { console.error(e); } });
 
-export const COL = { task: 'tasks', event: 'events', note: 'notes', goal: 'goals' };
-export const TYPE = { task: 'tarefa', event: 'agenda', note: 'nota', goal: 'meta' };
-export const LABEL = { task: 'a tarefa', event: 'o compromisso', note: 'a nota', goal: 'a meta' };
+export const COL = { task: 'tasks', event: 'events', note: 'notes', goal: 'goals', tx: 'tx', bill: 'bills', acct: 'accounts', card: 'cards' };
+export const TYPE = { task: 'tarefa', event: 'agenda', note: 'nota', goal: 'meta', tx: 'financas', bill: 'financas', acct: 'financas', card: 'financas' };
+export const LABEL = { task: 'a tarefa', event: 'o compromisso', note: 'a nota', goal: 'a meta', tx: 'o lançamento', bill: 'a conta mensal', acct: 'a conta', card: 'o cartão' };
 export const PROJECTS = ['Trabalho', 'Pessoal', 'Finanças', 'Estudos'];
 export const PRIO = { alta: 'Alta', media: 'Média', baixa: 'Baixa' };
 export const KINDS = { reuniao: 'Reunião', compromisso: 'Compromisso', prazo: 'Prazo', pessoal: 'Pessoal' };
@@ -24,9 +25,10 @@ function base() {
       name: 'Fernando', role: 'Profissional autônomo', email: '',
       accent: 'verde', compact: false, ai: true,
       focusMin: 25, breakMin: 5, focusGoal: 120,
-      notify: { prazos: true, agenda: true, metas: true },
+      notify: { prazos: true, agenda: true, metas: true, financas: true },
     },
     tasks: [], events: [], notes: [], goals: [], focus: [], log: [], inbox: [],
+    tx: [], bills: [], accounts: [], cards: defaultCards(uid), fin: baseFin(),
     chats: [], activeChat: null,
     timer: { mode: 'foco', running: false, endsAt: null, left: 25 * 60, taskId: null },
     read: {}, hidden: {}, demo: false, demoLine: true,
@@ -42,7 +44,13 @@ export function load() {
         const b = base();
         for (const k of Object.keys(b)) if (d[k] === undefined) d[k] = b[k];
         d.profile = { ...b.profile, ...d.profile, notify: { ...b.profile.notify, ...(d.profile?.notify || {}) } };
-        S = d; return;
+        d.fin = { ...b.fin, ...d.fin };
+        // Finanças começam sem exemplos: apaga os que tiverem sido criados antes
+        const purged = purgeDemo(d);
+        S = d;
+        if (purged) log('financas', 'Apagou os dados de exemplo das finanças');
+        if (purged) save();
+        return;
       }
     }
   } catch (e) { /* sem armazenamento: segue com demonstração */ }
@@ -51,6 +59,8 @@ export function load() {
 export function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* armazenamento indisponível */ } }
 export const storageOk = () => { try { localStorage.setItem('norte.t', '1'); localStorage.removeItem('norte.t'); return true; } catch (e) { return false; } };
 
+// Troca o estado inteiro (dados vindos da nuvem) sem registrar atividade
+export function replaceAll(next) { S = next; save(); emit(); }
 export function commit(fn, entry) {
   fn(S);
   if (entry) log(entry[0], entry[1]);
@@ -190,6 +200,7 @@ export function notifs() {
     const n = diffDays(g.due, t);
     if (n >= 0 && n <= 14) out.push({ id: `gl-${g.id}-${g.due}`, kind: 'warn', icon: 'metas', title: `Meta vence em ${n === 0 ? 'hoje' : n + (n === 1 ? ' dia' : ' dias')}`, text: g.title, sub: `${Math.round(g.current / g.target * 100)}% concluída`, route: 'metas', ref: ['goal', g.id], w: 4 });
   }
+  if (p.financas) out.push(...finNotifs());
   out.sort((a, b) => a.w - b.w);
   const inbox = S.inbox.map(n => ({ ...n, icon: n.kind === 'ok' ? 'check' : 'sino', sub: n.text, text: n.title, title: '', w: -1 }));
   return [...inbox, ...out].filter(n => !S.hidden[n.id]);
@@ -286,8 +297,10 @@ export function seed() {
 
 export function reset(demo = true) {
   const keep = S ? S.profile : null;
+  const fin = demo && S ? { tx: S.tx, bills: S.bills, accounts: S.accounts, cards: S.cards, fin: S.fin } : null;
   S = demo ? seed() : base();
   if (keep) S.profile = keep;
+  if (fin) Object.assign(S, fin); // restaurar a demonstração não mexe nas finanças reais
   if (!demo) log('sistema', 'Apagou todos os dados');
   else log('sistema', 'Restaurou os dados de demonstração');
   save(); emit();
@@ -296,5 +309,6 @@ export function importData(obj) {
   if (!obj || obj.v !== 1 || !Array.isArray(obj.tasks)) throw new Error('Arquivo de dados inválido');
   S = obj; const b = base();
   for (const k of Object.keys(b)) if (S[k] === undefined) S[k] = b[k];
+  S.fin = { ...b.fin, ...S.fin };
   log('sistema', 'Importou dados'); save(); emit();
 }

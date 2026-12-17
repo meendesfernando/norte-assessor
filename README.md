@@ -1,6 +1,6 @@
 # Norte
 
-Norte é um sistema web de assessoria pessoal e profissional: um centro de comando com painel do dia, assessor por conversa, tarefas, agenda, metas, notas, análises, modo foco, histórico, notificações, pesquisa global e perfil.
+Norte é um sistema web de assessoria pessoal e profissional: um centro de comando com finanças (gastos, recebimentos, cartões, parcelas, contas mensais, saldos e meta de economia), painel do dia, assessor por conversa, tarefas, agenda, metas, notas, análises, modo foco, histórico, notificações, pesquisa global e perfil.
 
 Feito em HTML, CSS e JavaScript puro, sem dependências nem etapa de build.
 
@@ -26,13 +26,23 @@ Depois acesse http://localhost:8000 no navegador.
 - `css/app.css`: todo o visual, com tema claro e escuro e versões para celular.
 - `js/app.js`: navegação entre páginas, pesquisa, notificações e cronômetro de foco.
 - `js/store.js`: dados, salvamento no navegador (localStorage) e dados de demonstração.
+- `js/finance.js`: regras de finanças (faturas, parcelas, meta) e o intérprete de frases.
+- `js/supa.js`: login e salvamento no Supabase. `js/sync.js`: nuvem do artifact do claude.ai.
 - `js/ui.js`: componentes reutilizáveis (janelas, formulários, listas, gráficos).
 - `js/assistant.js`: o assessor, com comandos em português e IA quando disponível.
 - `js/pages/`: uma página por ferramenta.
 
 ## Dados
 
-Tudo fica salvo no armazenamento local do navegador. Em Perfil e configurações dá para copiar um backup, importar, restaurar a demonstração ou começar do zero.
+Com login (e-mail e senha), tudo fica salvo no Supabase, numa linha da tabela `norte_state` que só o dono da conta lê e escreve (RLS), e aparece em qualquer aparelho. O navegador guarda uma cópia para abrir rápido e funcionar sem internet. Sem login, os dados ficam só no navegador.
+
+Em Perfil e configurações dá para entrar ou sair da conta, copiar um backup, importar, restaurar a demonstração ou começar do zero.
+
+Quando roda como artifact do claude.ai, o Norte usa a nuvem do próprio artifact no lugar do Supabase.
+
+## Finanças
+
+Escreva do jeito que fala, no topo da página de Finanças ou no assessor: “mercado 45 pix”, “fone 300 em 3x cartão da mãe”, “recebi 500 do cliente por transferência”, “quanto devo nos cartões?”. Compras no cartão entram na fatura certa pelo dia de fechamento (7 dias antes do vencimento, se não for informado) e as parcelas seguem sozinhas para as próximas faturas.
 
 ## Assessor
 

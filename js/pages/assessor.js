@@ -4,6 +4,7 @@ import { esc, md, relTime, fmtTime, fmtDay, fmtSize, plural } from '../util.js';
 import { ic, logo } from '../icons.js';
 import * as ui from '../ui.js';
 import * as A from '../assistant.js';
+import * as F from '../finance.js';
 
 let files = [];          // anexos aguardando envio
 let draft = '';          // texto em edição
@@ -14,13 +15,13 @@ let viewEl = null;
 let queued = null;       // pedido vindo do painel ou da pesquisa
 
 const SUG = [
+  ['saida', 'Registrar um gasto', 'Do jeito que você fala, com pix ou cartão', 'Gastei 32 no almoço no pix'],
+  ['financas', 'Quanto gastei no mês', 'Recebido x gasto e onde foi o dinheiro', 'Quanto gastei este mês?'],
+  ['cartao', 'Quanto devo nos cartões', 'Sua parte para cada pessoa e as parcelas', 'Quanto devo nos cartões?'],
   ['agenda', 'Resumo do meu dia', 'Tarefas, agenda e o que está atrasado', 'Como está meu dia?'],
-  ['alta', 'O que priorizar agora', 'Uma ordem sugerida para executar', 'O que devo priorizar?'],
-  ['tarefas', 'Criar uma tarefa', 'Com prazo e prioridade em uma frase', 'Criar tarefa enviar proposta amanhã urgente'],
-  ['relogio', 'Agendar compromisso', 'Data e horário entendidos na hora', 'Agendar reunião com a equipe sexta às 15h'],
 ];
-const CMDS = ['Como está meu dia?', 'Quais são meus prazos?', 'O que devo priorizar?', 'Como está minha produtividade?', 'Criar tarefa ', 'Agendar ', 'Anotar ', 'Nova meta ', 'Ajuda'];
-const KIND = { task: ['tarefas', 'Tarefa'], event: ['agenda', 'Compromisso'], note: ['notas', 'Nota'], goal: ['metas', 'Meta'] };
+const CMDS = ['Gastei ', 'Recebi ', 'Quanto gastei hoje?', 'Quanto devo nos cartões?', 'Como está meu dia?', 'Quais são meus prazos?', 'O que devo priorizar?', 'Como está minha produtividade?', 'Criar tarefa ', 'Agendar ', 'Anotar ', 'Nova meta ', 'Ajuda'];
+const KIND = { task: ['tarefas', 'Tarefa'], event: ['agenda', 'Compromisso'], note: ['notas', 'Nota'], goal: ['metas', 'Meta'], tx: ['financas', 'Lançamento'], bill: ['conta', 'Conta mensal'], acct: ['cofre', 'Saldo'], card: ['cartao', 'Cartão'] };
 
 function modeBadge() {
   const S = store.st();
@@ -39,9 +40,11 @@ function block(b) {
   if (b.t === 'created') {
     const o = store.find(b.kind, b.id);
     const [icon, label] = KIND[b.kind];
-    if (!o) return `<div class="made gone"><span class="m-ic">${ic(icon)}</span><span><b>${label} removida</b><small>Este item foi excluído depois.</small></span></div>`;
+    if (!o) return `<div class="made gone"><span class="m-ic">${ic(icon)}</span><span><b>${label} ${['tx', 'acct', 'card'].includes(b.kind) ? 'removido' : 'removida'}</b><small>Este item foi excluído depois.</small></span></div>`;
     const sub = b.kind === 'task' ? `${o.status === 'done' ? 'Concluída' : o.due ? 'Prazo: ' + fmtDay(o.due) : 'Sem prazo'} · ${store.PRIO[o.priority]} · ${o.project}`
-      : b.kind === 'event' ? `${fmtDay(o.date)} às ${o.time} · ${o.dur} min` : b.kind === 'note' ? `Nota · ${o.tag}` : `${ui.goalText(o)}`;
+      : b.kind === 'event' ? `${fmtDay(o.date)} às ${o.time} · ${o.dur} min` : b.kind === 'note' ? `Nota · ${o.tag}`
+      : b.kind === 'tx' ? `${o.type === 'entrada' ? '+' : '−'} ${F.brl(o.amount)} · ${fmtDay(o.date)} · ${o.cat}${o.card ? ` · ${store.st().cards.find(c => c.id === o.card)?.title || 'cartão'}${o.parc > 1 ? ` em ${o.parc}x` : ''}` : ` · ${F.METHODS[o.method] || ''}`}`
+      : b.kind === 'bill' ? `${F.brl(o.amount)} · todo dia ${o.day}` : b.kind === 'acct' ? `${F.brl(o.balance)} · ${F.ACCT_KINDS[o.kind]}` : b.kind === 'card' ? `Vence dia ${o.due}` : `${ui.goalText(o)}`;
     return `<button class="made" data-act="open-ref" data-kind="${b.kind}" data-id="${b.id}"><span class="m-ic">${ic(icon)}</span><span style="flex:1"><small>${label}</small><b>${esc(o.title)}</b><small>${esc(sub)}</small></span>${ic('editar')}</button>`;
   }
   if (b.t === 'actions') return `<div class="bacts">${b.items.map(a => `<button class="btn sm" data-act="bot-act" data-a="${esc(a.a)}" data-arg="${esc(a.arg || '')}" data-body="${esc(a.body || '')}">${esc(a.label)}</button>`).join('')}</div>`;
@@ -57,7 +60,7 @@ function pendingHTML() {
 }
 function msgsHTML() {
   const c = store.chat();
-  if (!c || !c.msgs.length) return `<div class="welcome">${logo(52)}<h2>Como posso ajudar hoje?</h2><p>Peça um resumo, organize prioridades ou crie tarefas, compromissos, notas e metas escrevendo do seu jeito.</p>
+  if (!c || !c.msgs.length) return `<div class="welcome">${logo(52)}<h2>Como posso ajudar hoje?</h2><p>Conte o que gastou ou recebeu, pergunte quanto deve nos cartões, peça um resumo do dia ou crie tarefas e compromissos escrevendo do seu jeito.</p>
     <div class="sug">${SUG.map(([i, t, d, q]) => `<button data-act="cmd" data-q="${esc(q)}">${ic(i)}<b>${t}</b><small>${d}</small></button>`).join('')}</div></div>${pending ? pendingHTML() : ''}`;
   return c.msgs.map(msgHTML).join('') + (pending ? pendingHTML() : '');
 }
@@ -203,6 +206,7 @@ export default {
         else if (a === 'as-event') { const w = A.parseWhen(arg); ui.editEvent(null, { title: arg.slice(0, 140), ...(w.date ? { date: w.date } : {}), ...(w.time ? { time: w.time } : {}) }); }
         else if (a === 'as-note') ui.editNote(null, { title: arg.slice(0, 80), body: el.dataset.body || arg });
         else if (a === 'help') run('Ajuda', []);
+        else if (a === 'fin-card') run(arg, []);
         return true;
       }
     }

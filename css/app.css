@@ -571,3 +571,116 @@ input[type=search]::-webkit-search-cancel-button{display:none}
 .reading li::marker{color:var(--acc)}
 .data-box{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
 .note-small{font-size:13px;color:var(--mut);margin-top:10px}
+
+/* ---------- Finanças */
+.pos{color:var(--acc)}
+.neg{color:var(--bad)}
+.tag.ok{background:var(--accs);border-color:transparent;color:var(--acc)}
+.tag.warn{background:var(--warns);border-color:transparent;color:var(--warn)}
+.tag.bad{background:var(--bads);border-color:transparent;color:var(--bad)}
+.bar.ok i{background:var(--acc)}
+.bar.warn i{background:var(--warn)}
+.bar.bad i{background:var(--bad)}
+.ph-sub{margin-top:6px}
+.mnav{display:inline-flex;align-items:center;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:2px}
+.mnav b{font-size:14px;font-weight:600;min-width:150px;text-align:center;white-space:nowrap}
+.fquick{display:flex;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line2);border-radius:16px;padding:6px 6px 6px 14px;margin-bottom:14px;box-shadow:var(--shadow)}
+.fquick>svg.ic{color:var(--acc);flex:none}
+.fquick input{flex:1;min-width:0;border:0;background:transparent;box-shadow:none;padding:8px 4px;font-size:16px}
+.fquick input:focus{box-shadow:none;outline:none}
+.fquick .send{width:44px;height:44px;border-radius:12px;border:0;background:var(--acc);color:var(--onacc);display:grid;place-items:center;flex:none}
+.ftabs{margin-bottom:16px}
+.ftabs .seg{flex-wrap:nowrap}
+.fbody>.card,.fbody>.fstats,.fbody>.kpis{margin-bottom:16px}
+button.kpi{text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%}
+.kpi b.pos{color:var(--acc)}
+.kpi b.neg{color:var(--bad)}
+.kpi .muted-b{color:var(--faint)}
+.f-ic{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;flex:none;background:var(--panel2);color:var(--mut)}
+.f-ic svg.ic{width:19px;height:19px}
+.f-ic.entrada{background:var(--accs);color:var(--acc)}
+.f-ic.saida{background:var(--bads);color:var(--bad)}
+.f-ic.card{background:var(--panel2);color:var(--info)}
+.f-ic.bill{background:var(--warns);color:var(--warn)}
+.amt{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap;font-size:15px}
+.amt.entrada{color:var(--acc)}
+.li.late .li-title{color:var(--bad)}
+.fstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.fstats>div{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;gap:2px}
+.card .fstats>div{background:var(--panel2)}
+.fstats small{color:var(--mut);font-size:13px}
+.fstats b{font-size:20px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.fstats .pos b{color:var(--acc)}
+.fstats .neg b{color:var(--bad)}
+.fnote{text-align:left;margin-top:10px}
+.fpar{font-size:14px;margin-bottom:8px}
+.legend i.lg-in{background:var(--acc)}
+.legend i.lg-out{background:var(--line2)}
+.fbars{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(4px,1.6vw,14px);height:190px;align-items:end;padding-top:10px}
+.fb{display:grid;grid-template-rows:minmax(0,1fr) auto auto;height:100%;justify-items:center;gap:3px;border-radius:10px;padding:4px 2px}
+.fb.on{background:var(--panel2)}
+.fb-c{display:flex;align-items:flex-end;gap:3px;height:100%;width:100%;justify-content:center}
+.fb-c i{display:block;width:min(18px,40%);min-height:3px;border-radius:5px 5px 2px 2px}
+.fb-c i.in{background:var(--acc)}
+.fb-c i.out{background:var(--line2)}
+.fb.on .fb-c i.out{background:var(--faint)}
+.fb span{font-size:12px;color:var(--mut);text-transform:capitalize}
+.fb small{font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;min-height:14px}
+.fgoal{display:grid;gap:12px;align-content:start}
+.fgoal .c-head{margin-bottom:0}
+.fg-n{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.fg-n b{font-size:30px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.fg-n span{color:var(--mut);font-size:14px}
+.fgoal.ok .fg-n b{color:var(--acc)}
+.fgoal.bad .fg-n b{color:var(--bad)}
+.fgoal .bar{height:10px}
+.fgoal .rich{font-size:15px;line-height:1.5}
+.ftool{gap:8px}
+.ftool .sp{flex:1}
+.fkind{margin:14px 0}
+.fday{margin-bottom:14px;padding-top:12px;padding-bottom:8px}
+.fday h3{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;color:var(--mut);font-weight:600;margin:0 4px 4px}
+.fday h3 small{display:flex;gap:10px;font-size:13px;font-variant-numeric:tabular-nums}
+.fday h3 em{font-style:normal}
+.ftx .li-meta>span+span::before{content:'';display:none}
+.owe{display:grid;gap:4px}
+.ow{display:flex;align-items:center;gap:12px;padding:10px 4px;border-top:1px solid var(--line)}
+.ow:first-child{border-top:0}
+.ow>div{flex:1;min-width:0;display:grid;gap:2px}
+.ow small{color:var(--mut);font-size:13px}
+.ow .amt{font-size:17px}
+.fcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.fcard{display:grid;gap:12px;align-content:start}
+.fc-top{display:flex;align-items:center;gap:12px}
+.fc-top h3{font-size:17px}
+.fc-top small{color:var(--mut);font-size:13px}
+.fc-sum{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--panel2);border-radius:12px;padding:12px 14px}
+.fc-sum small{display:block;color:var(--mut);font-size:13px}
+.fc-sum b{font-size:26px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.fc-pay{width:100%}
+.pfin .fstats{margin-bottom:12px}
+.pf-goal{display:grid;gap:8px;font-size:14px;color:var(--mut);margin-bottom:8px}
+.pf-goal b{color:var(--ink)}
+.pfin .list a.li{text-decoration:none;color:inherit}
+.modal .fld[hidden]{display:none}
+@media (max-width:600px){
+  .fin .ph .acts{order:3}
+  .fin .ph .acts .btn{min-height:48px}
+  .mnav b{min-width:0;flex:1;font-size:14px}
+  .ftool .mnav{flex:1;justify-content:space-between}
+  .ftool>.seg{width:100%}
+  .ftool>.seg button{flex:1;justify-content:center}
+  .fstats{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .fstats>div{padding:10px}
+  .fstats b{font-size:15px}
+  .fstats small{font-size:12px}
+  .fbars{height:160px}
+  .fb small{font-size:10px}
+  .fcards{grid-template-columns:minmax(0,1fr)}
+  .f-ic{width:34px;height:34px;border-radius:10px}
+  .ftx .li-meta{font-size:12px}
+  .amt{font-size:14px}
+  .li .btn.sm{padding:0 10px}
+  .pfin .fstats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fc-sum b{font-size:22px}
+}

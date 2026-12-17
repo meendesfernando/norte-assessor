@@ -1,7 +1,8 @@
 // Motor do assessor: entende comandos em português localmente e,
 // quando o Claude está disponível nesta página, responde com IA usando as mesmas ferramentas.
 import * as store from './store.js';
-import { today, addDays, parseISO, iso, norm, fmtDay, fmtLong, fmtMin, plural, fmtNum, fmtSize, cap, WD } from './util.js';
+import { today, addDays, parseISO, iso, isoOf, norm, fmtDay, fmtLong, fmtMin, plural, fmtNum, fmtSize, cap, WD } from './util.js';
+import * as F from './finance.js';
 
 // ---------- Disponibilidade da IA
 let samplePromise = null;
@@ -140,10 +141,112 @@ function productivity() {
     B.actions([{ label: 'Abrir análises', a: 'go:analises' }]),
   ];
 }
+// ---------- Finanças pela conversa
+const txItem = tx => {
+  const c = tx.card && store.st().cards.find(x => x.id === tx.card);
+  return { text: `${tx.type === 'entrada' ? '+' : '−'} ${F.brl(tx.amount)} · ${tx.title}`, meta: [fmtDay(tx.date), tx.cat, tx.from ? `de ${tx.from}` : '', c ? `${c.title}${tx.parc > 1 ? ` em ${tx.parc}x` : ''}` : F.METHODS[tx.method]].filter(Boolean).join(' · '), ref: ['tx', tx.id] };
+};
+function goalLine() {
+  const g = F.goalStatus();
+  if (!g.goal || !g.m.inc) return '';
+  return g.free >= 0 ? `Para guardar ${F.brl(g.goal)} este mês, você ainda pode gastar até **${F.brl(g.perDay)} por dia**.`
+    : `Atenção: para guardar ${F.brl(g.goal)} este mês, faltam **${F.brl(-g.free)}**. Segure os gastos não essenciais.`;
+}
+function finPeriod(period, what) {
+  const t = today();
+  if (period === 'mes') {
+    const m = F.monthTotals(F.thisMonth());
+    const cats = Object.entries(m.byCat).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const ne = F.nonEssentialList();
+    const out = [B.text([`**${F.monthLabel(F.thisMonth())}:** você recebeu **${F.brl(m.inc)}** e gastou **${F.brl(m.out)}**, saldo de ${F.brl(m.bal)}.${m.cardOut ? ` Dos gastos, ${F.brl(m.cardOut)} são parcelas e compras nas faturas deste mês.` : ''}`, m.billsOpen ? `Ainda há ${F.brl(m.billsOpen)} em contas mensais a pagar.` : '', goalLine()].filter(Boolean).join('\n')),
+      B.stats([{ l: 'Recebido', v: F.brl(m.inc) }, { l: 'Gasto', v: F.brl(m.out) }, { l: 'Saldo', v: F.brl(m.bal) }, { l: 'Não essenciais', v: F.brl(m.nonEss) }])];
+    if (cats.length && what !== 'entrada') out.push(B.list('Onde mais gastou', cats.map(([c, v]) => ({ text: `${c}: ${F.brl(v)}`, meta: m.out ? `${Math.round(v / m.out * 100)}% dos gastos` : '' }))));
+    if (what === 'entrada' || what === 'ambos') { const src = Object.entries(m.bySrc).sort((a, b) => b[1] - a[1]).slice(0, 5); if (src.length) out.push(B.list('De onde veio', src.map(([c, v]) => ({ text: `${c}: ${F.brl(v)}` })))); }
+    if (ne.length && what !== 'entrada') out.push(B.list('Gastos não essenciais', ne.slice(0, 4).map(x => txItem(x.tx))));
+    out.push(B.actions([{ label: 'Abrir finanças', a: 'go:financas' }]));
+    return out;
+  }
+  const [a, b] = period === 'dia' ? [t, t] : period === 'ontem' ? [addDays(t, -1), addDays(t, -1)] : F.weekRange(t);
+  let list = F.txBetween(a, b); const sum = F.sumTx(list);
+  if (what !== 'ambos') list = list.filter(x => x.type === what);
+  const label = period === 'dia' ? 'Hoje' : period === 'ontem' ? 'Ontem' : 'Nesta semana';
+  if (!list.length) return [B.text(`${label} não há ${what === 'entrada' ? 'recebimentos' : what === 'saida' ? 'gastos' : 'lançamentos'} registrados.${period === 'dia' ? ' Me conte quando gastar ou receber algo, por exemplo “gastei 25 no almoço no pix”.' : ''}`)];
+  return [B.text(`${label} você ${what !== 'entrada' ? `gastou **${F.brl(sum.out)}**` : ''}${what === 'ambos' ? ' e ' : ''}${what !== 'saida' ? `recebeu **${F.brl(sum.inc)}**` : ''}.${period === 'dia' && what !== 'entrada' ? ' ' + goalLine() : ''}`),
+    B.list(period === 'semana' ? 'Lançamentos da semana' : 'Lançamentos', list.slice(0, 12).map(txItem)), B.actions([{ label: 'Abrir finanças', a: 'go:financas' }])];
+}
+function finOwe() {
+  const owe = F.owed();
+  const total = owe.reduce((a, x) => a + x.total, 0);
+  if (!total) return [B.text('Você não tem faturas em aberto nos cartões. Nada a acertar com ninguém por enquanto.')];
+  const parcs = F.installmentsOf(F.thisMonth());
+  const out = [B.text(`No total, você deve **${F.brl(total)}** nas faturas em aberto:`),
+    B.list('Quanto deve a cada pessoa', owe.filter(o => o.total).map(o => ({ text: `${o.card.owner}: ${F.brl(o.total)}`, meta: o.invs.map(iv => `fatura de ${F.monthLabel(iv.k, true)} vence ${fmtDay(iv.due).toLowerCase()}: ${F.brl(iv.total)}`).join(' · ') })))];
+  if (parcs.length) out.push(B.list('Parcelas deste mês', parcs.map(x => ({ text: `${x.tx.title}: parcela ${x.p.k} de ${x.p.n} (${F.brl(x.p.value)})`, meta: `${x.card?.title || ''}${x.paid ? ' · abatida' : ''}${x.p.k < x.p.n ? ` · faltam ${F.brl(x.left)}` : ' · última'}`, ref: ['tx', x.tx.id] }))));
+  out.push(B.actions([{ label: 'Ver cartões', a: 'go:financas' }]));
+  return out;
+}
+function finBalance() {
+  const A = store.st().accounts, t = F.accountTotals();
+  if (!A.length) return [B.text('Ainda não há saldos registrados. Diga, por exemplo, “saldo da conta 1.500” ou “investimentos 5 mil”.')];
+  return [B.text(`Você tem **${F.brl(t.total)}** no total: ${F.brl(t.corrente)} em conta e dinheiro e ${F.brl(t.invest)} investidos.`), B.list('Saldos', A.map(a => ({ text: `${a.title}: ${F.brl(a.balance)}`, meta: `${F.ACCT_KINDS[a.kind]} · atualizado ${fmtDay(isoOf(a.updated)).toLowerCase()}`, ref: ['acct', a.id] })))];
+}
+function finGoal() {
+  const g = F.goalStatus();
+  if (!g.goal) return [B.text('Você ainda não definiu quanto quer guardar por mês. Diga, por exemplo, “quero juntar 800 por mês”.')];
+  const ne = F.nonEssentialList();
+  return [B.text(`Sua meta é guardar **${F.brl(g.goal)}** por mês. Pelo que entrou e saiu até agora, a sobra prevista é de **${F.brl(g.m.proj)}** (${g.pct}% da meta).\n${goalLine()}`),
+    ...(ne.length ? [B.list('Onde dá para cortar', ne.slice(0, 5).map(x => txItem(x.tx)))] : []), B.actions([{ label: 'Abrir finanças', a: 'go:financas' }])];
+}
+export function finReply(raw) {
+  const r = F.parse(raw);
+  if (!r) return null;
+  switch (r.action) {
+    case 'q-period': return finPeriod(r.period, r.what);
+    case 'q-owe': return finOwe();
+    case 'q-balance': return finBalance();
+    case 'q-goal': return finGoal();
+    case 'ask-amount': return [B.text(`Qual foi o valor? Escreva, por exemplo: “${r.type === 'entrada' ? 'recebi 300 do João no pix' : 'gastei 45 no mercado no débito'}”.`)];
+    case 'goal': F.setGoal(r.value); return [B.text(`Meta definida: guardar **${F.brl(r.value)} por mês**. ${goalLine()}`), B.actions([{ label: 'Ver meta', a: 'go:financas' }])];
+    case 'bill': { const b = store.add('bill', { title: r.title, amount: F.r2(r.amount), day: r.day, cat: r.cat, start: F.thisMonth() }, `O assessor cadastrou a conta mensal “${r.title}”`); return [B.text(`Cadastrei a conta mensal **${b.title}** de ${F.brl(b.amount)}, todo dia ${b.day}.`), B.created('bill', b.id)]; }
+    case 'balance': {
+      let a = r.acct;
+      if (!a) a = store.add('acct', { title: r.name, kind: r.kind, balance: 0, updated: Date.now(), hist: [] }, `O assessor criou a conta “${r.name}”`);
+      F.setBalance(a.id, r.value);
+      return [B.text(`Atualizei o saldo de **${a.title}** para ${F.brl(r.value)}. ${finBalance()[0].v}`), B.created('acct', a.id)];
+    }
+    case 'tx': {
+      if (r.needsAmount) return [B.text(`Qual foi o valor? Escreva, por exemplo: “${r.type === 'entrada' ? 'recebi 300 do João no pix' : 'gastei 45 no mercado no pix'}”.`)];
+      if (r.needsCard) {
+        const withCard = c => { const re = /\b(?:no|na|com o)\s+cart[aã]o(?:\s+de\s+cr[eé]dito)?\b|\bno\s+cr[eé]dito\b/i; return re.test(raw) ? raw.trim().replace(re, `no ${c.name}`) : `${raw.trim()} no ${c.name}`; };
+        const cards = store.st().cards;
+        return [B.text(`Em qual cartão foi? Toque em um deles ou escreva, por exemplo: “${withCard(cards[0] || { name: 'cartão da mãe' })}”.`), B.actions(cards.map(c => ({ label: c.title, a: 'fin-card', arg: withCard(c) })))];
+      }
+      const tx = F.addTx({ ...r, logText: undefined });
+      const c = tx.card && store.st().cards.find(x => x.id === tx.card);
+      let text;
+      if (tx.type === 'entrada') text = `Registrei o recebimento de **${F.brl(tx.amount)}**${tx.from ? ` de ${tx.from}` : ''} por ${F.METHODS[tx.method].toLowerCase()}${tx.date !== today() ? `, em ${fmtDay(tx.date).toLowerCase()}` : ''}.`;
+      else if (c) { const ps = F.installments(tx); text = `Registrei **${tx.title}**: ${F.brl(tx.amount)} no ${c.name}${tx.parc > 1 ? `, em ${tx.parc}x de ${F.brl(ps[0].value)}` : ''}. Entra na fatura de ${F.monthLabel(ps[0].inv).toLowerCase()}, que vence dia ${c.due}, na parte que você deve para ${F.toOwner(c)}.`; }
+      else text = `Registrei o gasto de **${F.brl(tx.amount)}** em ${tx.title.toLowerCase()} (${tx.cat.toLowerCase()}, ${F.METHODS[tx.method].toLowerCase()})${tx.date !== today() ? `, em ${fmtDay(tx.date).toLowerCase()}` : ''}.`;
+      const g = F.goalStatus();
+      if (tx.type === 'saida' && !tx.ess && g.goal && g.m.inc) text += g.free < 0 ? `\nEsse gasto não era essencial e agora faltam **${F.brl(-g.free)}** para a meta de economia do mês.` : `\nGasto não essencial. ${goalLine()}`;
+      else if (tx.type === 'saida') { const sum = F.sumTx(F.txBetween(today(), today())).out; if (tx.date === today()) text += `\nHoje você já gastou ${F.brl(sum)}.`; }
+      return [B.text(text), B.created('tx', tx.id)];
+    }
+  }
+  return null;
+}
+
 function help() {
   return [
     B.text('Posso organizar seu dia e criar itens direto pela conversa. Alguns exemplos que funcionam:'),
     B.list('Comandos', [
+      { text: 'Gastei 45 no mercado no pix', meta: 'Registra um gasto com categoria e forma de pagamento', cmd: true },
+      { text: 'Comprei um fone de 300 em 3x no cartão da mãe', meta: 'Lança no cartão certo e divide em parcelas', cmd: true },
+      { text: 'Recebi 500 do cliente por transferência', meta: 'Registra o recebimento e de onde veio', cmd: true },
+      { text: 'Quanto gastei este mês?', meta: 'Recebido x gasto, categorias e não essenciais', cmd: true },
+      { text: 'Quanto devo nos cartões?', meta: 'O que você deve a cada pessoa e as parcelas', cmd: true },
+      { text: 'Quero juntar 800 por mês', meta: 'Define a meta de economia', cmd: true },
+      { text: 'Saldo da conta 1.250', meta: 'Atualiza o saldo da conta ou dos investimentos', cmd: true },
       { text: 'Criar tarefa enviar proposta amanhã urgente', meta: 'Cria uma tarefa com prazo e prioridade', cmd: true },
       { text: 'Agendar reunião com a equipe sexta às 15h', meta: 'Cria um compromisso na agenda', cmd: true },
       { text: 'Anotar ideia de conteúdo para o blog', meta: 'Salva uma nota', cmd: true },
@@ -209,6 +312,8 @@ export function localReply(text, files = []) {
     return [B.text(`Pronto, marquei **${t.title}** como concluída.`), B.created('task', t.id)];
   }
   if ((m = raw.match(/^(?:buscar|busque|procurar|procure|encontrar|encontre|pesquisar|pesquise)\s+(?:por\s+)?(.+)/i))) return searchAll(m[1].trim());
+  const fin = finReply(raw);
+  if (fin) return withFiles(fin);
 
   const EV = /^(?:agendar|agende|marcar|marque|agenda|nova reuni[ãa]o|criar compromisso|novo compromisso|compromisso:?)\s*/i;
   const NT = /^(?:anotar|anote|nota:?|nova nota|criar nota|registrar ideia|registre|ideia:?)\s*/i;
@@ -271,12 +376,27 @@ function contextFor() {
     `Agenda dos próximos 7 dias:`, ...next.map(e => `- [${e.id}] ${e.date} ${e.time} ${e.title} (${store.KINDS[e.kind]}${e.place ? ', ' + e.place : ''})`),
     `Metas:`, ...S.goals.map(g => `- [${g.id}] ${g.title}: ${g.current}/${g.target} ${g.unit} | prazo ${g.due || 'sem'}`),
     `Notas: ${S.notes.map(n => n.title).join('; ')}`,
+    ...finContext(),
     `Concluídas nos últimos 7 dias: ${s.week} (semana anterior: ${s.prevWeek}). Foco hoje: ${s.focusToday} min. Taxa no prazo: ${s.rate}%.`,
   ].join('\n');
 }
+function finContext() {
+  const S = store.st(), m = F.monthTotals(F.thisMonth()), g = F.goalStatus(), t = F.accountTotals();
+  return [
+    `Finanças de ${F.monthLabel(F.thisMonth())} (cartões contam pela parcela no mês da fatura): recebido ${F.brl(m.inc)}, gasto ${F.brl(m.out)}, saldo ${F.brl(m.bal)}, contas mensais a pagar ${F.brl(m.billsOpen)}, não essenciais ${F.brl(m.nonEss)}.`,
+    `Meta de economia mensal: ${g.goal ? F.brl(g.goal) + `; sobra prevista ${F.brl(m.proj)}; pode gastar ${F.brl(g.perDay)} por dia nos ${g.left} dias restantes` : 'não definida'}.`,
+    `Gastos por categoria no mês: ${Object.entries(m.byCat).map(([c, v]) => `${c} ${F.brl(v)}`).join(', ') || 'nenhum'}.`,
+    `Cartões (nenhum no nome do usuário; ele paga a cada dono só a parte dele): ${S.cards.map(c => `[${c.id}] ${c.title}, dono ${c.owner}, vence dia ${c.due}`).join('; ')}.`,
+    `Quanto deve a cada pessoa: ${F.owed().map(o => `${o.card.owner} ${F.brl(o.total)}`).join(', ')}.`,
+    `Contas mensais: ${S.bills.map(b => `${b.title} ${F.brl(b.amount)} dia ${b.day}`).join(', ') || 'nenhuma'}.`,
+    `Saldos: ${S.accounts.map(a => `[${a.id}] ${a.title} ${F.brl(a.balance)}`).join(', ') || 'nenhum'} (total ${F.brl(t.total)}).`,
+    `Lançamentos dos últimos 7 dias:`, ...F.txBetween(addDays(today(), -7), today()).slice(0, 25).map(x => `- ${x.date} ${x.type === 'entrada' ? 'recebeu' : 'gastou'} ${F.brl(x.amount)} ${x.title} (${x.cat}${x.card ? ', cartão ' + (S.cards.find(c => c.id === x.card)?.owner || '') + (x.parc > 1 ? ` ${x.parc}x` : '') : ', ' + x.method})`),
+  ];
+}
 const SYS = `Você é o assessor do Norte, um centro de comando pessoal e profissional. Responda sempre em português do Brasil, de forma direta, organizada e cordial.
 Use listas curtas com "- " quando houver vários itens e **negrito** para destacar o essencial. Não use tabelas nem títulos longos.
-Você pode agir de verdade usando as ferramentas: criar tarefas, compromissos, notas e metas, e concluir tarefas. Use-as quando o usuário pedir algo que deva ficar registrado. Datas sempre no formato AAAA-MM-DD, horários HH:MM. Depois de agir, confirme em uma frase o que fez.
+Você pode agir de verdade usando as ferramentas: criar tarefas, compromissos, notas e metas, concluir tarefas e registrar gastos, recebimentos, saldos e a meta de economia.
+Finanças são o principal para o usuário: quando ele contar um gasto ou recebimento do jeito que fala ("gastei 30 no almoço", "caiu 500 do cliente no pix", "comprei um tênis de 600 em 3x no cartão da mãe"), registre com a ferramenta. Ele não tem cartão no próprio nome: usa os da mãe, do padrasto e da namorada e paga a cada um só a parte dele. Se ele disser cartão sem dizer de quem, pergunte. Avise com franqueza quando um gasto não essencial atrapalhar a meta de economia. Use-as quando o usuário pedir algo que deva ficar registrado. Datas sempre no formato AAAA-MM-DD, horários HH:MM. Depois de agir, confirme em uma frase o que fez.
 Não invente dados: baseie-se no contexto abaixo. Se faltar informação essencial, pergunte.`;
 
 export async function aiReply({ history, text, files, onText }) {
@@ -292,6 +412,12 @@ export async function aiReply({ history, text, files, onText }) {
       execute: i => { const n = store.addNote({ title: String(i.titulo).slice(0, 140), body: i.conteudo, tag: i.etiqueta || 'Geral', logText: `O assessor salvou a nota “${i.titulo}”` }); created.push(B.created('note', n.id)); return { ok: true, id: n.id }; } },
     { name: 'criar_meta', description: 'Cria uma meta com valor-alvo.', inputSchema: { type: 'object', properties: { titulo: { type: 'string' }, objetivo: { type: 'number' }, unidade: { type: 'string' }, prazo: { type: 'string' } }, required: ['titulo', 'objetivo'] },
       execute: i => { const g = store.addGoal({ title: String(i.titulo).slice(0, 140), target: i.objetivo, unit: i.unidade || '', due: i.prazo || null, logText: `O assessor criou a meta “${i.titulo}”` }); created.push(B.created('goal', g.id)); return { ok: true, id: g.id }; } },
+    { name: 'registrar_lancamento', description: 'Registra um gasto (saida) ou recebimento (entrada) nas finanças.', inputSchema: { type: 'object', properties: { tipo: { type: 'string', enum: ['saida', 'entrada'] }, valor: { type: 'number' }, descricao: { type: 'string' }, data: { type: 'string', description: 'AAAA-MM-DD; padrão hoje' }, categoria: { type: 'string', description: `Gasto: ${F.CATS_OUT.join(', ')}. Recebimento: ${F.CATS_IN.join(', ')}` }, forma: { type: 'string', enum: Object.keys(F.METHODS) }, cartao_id: { type: 'string', description: 'id do cartão quando a forma for cartao' }, parcelas: { type: 'number' }, origem: { type: 'string', description: 'de quem ou de onde veio o recebimento' }, essencial: { type: 'boolean' } }, required: ['tipo', 'valor', 'descricao'] },
+      execute: i => { const tx = F.addTx({ type: i.tipo, amount: i.valor, title: i.descricao, date: i.data || today(), cat: i.categoria, method: i.forma || (i.cartao_id ? 'cartao' : 'pix'), card: i.cartao_id || null, parc: i.parcelas || 1, from: i.origem || '', ess: i.essencial, logText: `O assessor registrou ${i.tipo === 'entrada' ? 'recebimento' : 'gasto'} de ${F.brl(i.valor)}` }); created.push(B.created('tx', tx.id)); return { ok: true, id: tx.id, meta: F.goalStatus().free }; } },
+    { name: 'atualizar_saldo', description: 'Atualiza o saldo de uma conta ou investimento. Sem id, cria uma conta nova.', inputSchema: { type: 'object', properties: { id: { type: 'string' }, nome: { type: 'string' }, tipo: { type: 'string', enum: Object.keys(F.ACCT_KINDS) }, saldo: { type: 'number' } }, required: ['saldo'] },
+      execute: i => { let a = i.id && store.find('acct', i.id); if (!a) a = store.add('acct', { title: i.nome || F.ACCT_KINDS[i.tipo || 'corrente'], kind: i.tipo || 'corrente', balance: 0, updated: Date.now(), hist: [] }); F.setBalance(a.id, i.saldo); created.push(B.created('acct', a.id)); return { ok: true, id: a.id }; } },
+    { name: 'definir_meta_economia', description: 'Define quanto o usuário quer guardar por mês, em reais.', inputSchema: { type: 'object', properties: { valor: { type: 'number' } }, required: ['valor'] },
+      execute: i => { F.setGoal(i.valor); return { ok: true }; } },
     { name: 'concluir_tarefa', description: 'Marca uma tarefa pendente como concluída, pelo id mostrado no contexto.', inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
       execute: i => { const t = store.find('task', i.id); if (!t) throw new Error('Tarefa não encontrada'); if (t.status !== 'done') store.toggleTask(t.id); created.push(B.created('task', t.id)); return { ok: true }; } },
   ];

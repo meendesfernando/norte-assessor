@@ -4,10 +4,12 @@ import { esc, today, fmtLong, fmtDay, fmtMin, relTime, plural, addDays, WDS, par
 import { ic } from '../icons.js';
 import * as ui from '../ui.js';
 import assessor from './assessor.js';
+import * as F from '../finance.js';
 
-const TYPE_IC = { tarefa: 'tarefas', agenda: 'agenda', nota: 'notas', meta: 'metas', foco: 'foco', assessor: 'assessor', sistema: 'ajustes' };
+const TYPE_IC = { financas: 'financas', tarefa: 'tarefas', agenda: 'agenda', nota: 'notas', meta: 'metas', foco: 'foco', assessor: 'assessor', sistema: 'ajustes' };
 export const actIcon = t => TYPE_IC[t] || 'historico';
 const TOOLS = [
+  ['financas', 'Finanças', 'Gastos, recebimentos e cartões'],
   ['assessor', 'Assessor', 'Converse e crie itens por comando'],
   ['tarefas', 'Tarefas', 'Lista e quadro de execução'],
   ['agenda', 'Agenda', 'Compromissos e prazos da semana'],
@@ -15,6 +17,22 @@ const TOOLS = [
   ['notas', 'Notas', 'Ideias, atas e referências'],
   ['foco', 'Foco', 'Sessões cronometradas'],
 ];
+
+function finCard() {
+  const g = F.goalStatus(), m = g.m, up = F.upcoming(10).slice(0, 3);
+  const todayOut = F.sumTx(F.txBetween(today(), today())).out;
+  return `<div class="card s12 pfin">
+    <div class="c-head"><h2>Finanças de ${esc(F.monthLabel(F.thisMonth()).split(' de ')[0].toLowerCase())}</h2><span class="sp"></span><button class="btn sm" data-act="dash-spend">${ic('saida')}Gasto</button><a class="lnk" href="#financas">Abrir</a></div>
+    <div class="fstats">
+      <div class="pos"><small>Recebido</small><b>${esc(F.brl(m.inc))}</b></div>
+      <div><small>Gasto</small><b>${esc(F.brl(m.out))}</b></div>
+      <div class="${m.bal < 0 ? 'neg' : ''}"><small>Saldo do mês</small><b>${esc(F.brl(m.bal))}</b></div>
+      <div><small>Gasto hoje</small><b>${esc(F.brl(todayOut))}</b></div>
+    </div>
+    ${g.goal ? `<div class="pf-goal"><span>Meta de economia: <b>${esc(F.brl(Math.max(0, m.proj)))}</b> previstos de ${esc(F.brl(g.goal))}${g.left && m.inc ? ` · pode gastar <b>${esc(F.brl(Math.max(0, g.perDay)))}/dia</b>` : ''}</span><div class="bar ${g.state}"><i style="width:${g.pct}%"></i></div></div>` : ''}
+    ${up.length ? `<div class="list">${up.map(u => `<a class="li${u.late ? ' late' : ''}" href="#financas"><span class="f-ic ${u.kind === 'inv' ? 'card' : 'bill'}">${ic(u.kind === 'inv' ? 'cartao' : 'conta')}</span><div class="li-main"><div class="li-title">${esc(u.title)}</div><div class="li-meta"><span class="due${u.late ? ' late' : ''}">${ic('relogio')}${esc(fmtDay(u.date))}</span><span>${esc(u.sub)}</span></div></div><b class="amt">${esc(F.brl(u.value))}</b></a>`).join('')}</div>` : ''}
+  </div>`;
+}
 
 function greeting(name) {
   const h = new Date().getHours();
@@ -49,7 +67,7 @@ export default {
         <form class="ask" id="dash-ask-f">${ic('assessor')}
           <input id="dash-ask" placeholder="Peça algo ao assessor…" autocomplete="off" aria-label="Mensagem para o assessor">
           <button class="send" aria-label="Enviar ao assessor">${ic('enviar')}</button></form>
-        <div class="chips">${['Como está meu dia?', 'O que devo priorizar?', 'Agendar reunião amanhã às 10h', 'Quais são meus prazos?'].map(c => `<button class="chip" data-act="dash-chip" data-q="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+        <div class="chips">${['Como está meu dia?', 'Quanto gastei este mês?', 'Quanto devo nos cartões?', 'O que devo priorizar?'].map(c => `<button class="chip" data-act="dash-chip" data-q="${esc(c)}">${esc(c)}</button>`).join('')}</div>
       </div>
       <div class="hero-r">
         <h2><span>Agenda de hoje</span><a href="#agenda">Abrir</a></h2>
@@ -66,6 +84,7 @@ export default {
       <a class="kpi" href="#foco"><small>${ic('foco')}Foco hoje</small><b>${esc(fmtMin(s.focusToday))}</b><div class="bar"><i style="width:${focusPct}%"></i></div><span>${focusPct}% da meta de ${esc(fmtMin(S.profile.focusGoal))}</span></a>
     </section>
     <section class="dash">
+      ${finCard()}
       <div class="card s7">
         <div class="c-head"><h2>Tarefas pendentes</h2><span class="sp"></span><button class="btn sm" data-act="task-new">${ic('mais')}Nova</button><a class="lnk" href="#tarefas">Ver todas</a></div>
         <div class="list">${pend.slice(0, 6).map(x => ui.taskRow(x, { actions: false })).join('') || ui.empty('check', 'Nada pendente', 'Todas as tarefas estão concluídas.')}</div>
@@ -97,6 +116,7 @@ export default {
   },
   onClick(act, el) {
     if (act === 'dash-chip') { assessor.ask(el.dataset.q); location.hash = 'assessor'; return true; }
+    if (act === 'dash-spend') { import('./financas.js').then(m => m.editTx(null, { type: 'saida' })); return true; }
     if (act === 'hide-demo') { store.commit(s => { s.demoLine = false; }); return true; }
   },
 };

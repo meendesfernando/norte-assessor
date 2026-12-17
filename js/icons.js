@@ -43,7 +43,13 @@ const P = {
   lista: '<path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.8" cy="6.5" r="1"/><circle cx="4.8" cy="12" r="1"/><circle cx="4.8" cy="17.5" r="1"/>',
   raio: '<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>',
   sair: '<path d="M14 4.5h4a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-4M9 16l4-4-4-4M13 12H4"/>',
-  dados: '<ellipse cx="12" cy="6" rx="7.5" ry="2.8"/><path d="M4.5 6v12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8V6M4.5 12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8"/>',
+  financas: '<path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3"/><path d="M4 7.5v10A2.5 2.5 0 0 0 6.5 20H20V8H6.5A2.5 2.5 0 0 1 4 5.5"/><circle cx="16" cy="14" r="1.3"/>',
+  cartao: '<rect x="3" y="5.5" width="18" height="13" rx="2.6"/><path d="M3 10h18M7 15h3.5"/>',
+  entrada: '<path d="M12 4v12M6.5 10.5L12 16l5.5-5.5M5 20h14"/>',
+  saida: '<path d="M12 16V4M6.5 9.5L12 4l5.5 5.5M5 20h14"/>',
+  cofre: '<path d="M5 9.5C5 7 8 5 12 5s7 2 7 4.5V14c0 1.6-1 3-2.6 3.8L16 20h-2.2l-.6-1.6a12 12 0 0 1-2.4 0L10.2 20H8l-.4-2.2C6 17 5 15.6 5 14z"/><path d="M10 9h4M19 11h1.5"/>',
+  conta: '<rect x="4.5" y="3.5" width="15" height="17" rx="2.5"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+  dados:'<ellipse cx="12" cy="6" rx="7.5" ry="2.8"/><path d="M4.5 6v12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8V6M4.5 12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8"/>',
 };
 export const ic = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ''}</svg>`;
 export const logo = (size = 32) => `<svg class="logo" width="${size}" height="${size}" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--acc)"/><path d="M16 6.5l6.2 18.2L16 20.6l-6.2 4.1z" fill="var(--onacc)"/><path d="M16 6.5v14.1l-6.2 4.1z" fill="var(--onacc)" opacity=".55"/></svg>`;

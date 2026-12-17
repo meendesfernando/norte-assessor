@@ -3,6 +3,7 @@ import * as store from '../store.js';
 import { esc, initials } from '../util.js';
 import { ic } from '../icons.js';
 import * as ui from '../ui.js';
+import { profileCard as cloudCard } from '../supa.js';
 import { aiState } from '../assistant.js';
 
 const ACCENTS = [['verde', 'Verde', '#0d7a5a'], ['azul', 'Azul', '#2851c4'], ['grafite', 'Grafite', '#2a2d30'], ['vinho', 'Vinho', '#9a2b3e']];
@@ -38,6 +39,7 @@ export default {
             <div class="set"><div><b>Prazos de tarefas</b><small>Tarefas atrasadas e que vencem hoje</small></div>${sw('notify.prazos', p.notify.prazos, 'Prazos de tarefas')}</div>
             <div class="set"><div><b>Agenda</b><small>Compromissos de hoje e de amanhã</small></div>${sw('notify.agenda', p.notify.agenda, 'Agenda')}</div>
             <div class="set"><div><b>Metas</b><small>Metas que vencem em até 14 dias</small></div>${sw('notify.metas', p.notify.metas, 'Metas')}</div>
+            <div class="set"><div><b>Finanças</b><small>Faturas e contas que vencem em até 3 dias e meta de economia em risco</small></div>${sw('notify.financas', p.notify.financas, 'Finanças')}</div>
           </div>
         </div>
         <div style="display:grid;gap:18px">
@@ -52,6 +54,7 @@ export default {
             <div class="set"><div><b>Duração da pausa</b><small>Minutos</small></div><input type="number" min="1" max="60" data-num="breakMin" value="${p.breakMin}" aria-label="Duração da pausa em minutos"></div>
             <div class="set"><div><b>Meta diária de foco</b><small>Minutos por dia</small></div><input type="number" min="15" max="720" step="15" data-num="focusGoal" value="${p.focusGoal}" aria-label="Meta diária de foco em minutos"></div>
           </div>
+          ${cloudCard()}
           <div class="card">
             <div class="c-head"><h2>Seus dados</h2></div>
             <p class="muted" style="font-size:14px">${esc(counts)}.</p>
@@ -117,7 +120,7 @@ export default {
       return true;
     }
     if (act === 'p-demo') {
-      ui.confirmBox({ title: 'Restaurar a demonstração?', text: 'Tarefas, agenda, notas, metas, foco e conversas voltam aos dados de exemplo. Seu perfil continua.', ok: 'Restaurar' })
+      ui.confirmBox({ title: 'Restaurar a demonstração?', text: 'Tarefas, agenda, notas, metas, foco e conversas voltam aos dados de exemplo. As finanças não têm exemplos e ficam como estão. Seu perfil continua.', ok: 'Restaurar' })
         .then(ok => { if (ok) { store.reset(true); ui.toast('Dados de demonstração restaurados.'); } });
       return true;
     }
