@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Norte assessor pessoal</title>
+<meta name="claude:search" content="Norte é um centro de comando pessoal e profissional, com assessor por conversa, painel do dia, tarefas, agenda, metas, notas, análises e modo foco. A pessoa conversa com o assessor para criar tarefas e compromissos, acompanha prazos e produtividade e navega por módulos num menu lateral. Visual minimalista de software de produtividade, em tons neutros com uma cor de destaque. Parecido com um painel de produtividade ou um assistente pessoal com inteligência artificial.">
+<meta name="theme-color" content="#0d7a5a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="app" id="app">
+  <aside class="side" id="side" aria-label="Menu lateral"></aside>
+  <div class="main">
+    <header class="top">
+      <button class="icon-btn only-mobile" data-act="side-open" aria-label="Abrir menu"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <h1 class="top-title" id="top-title">Painel</h1>
+      <button class="top-search" id="top-search" type="button" aria-label="Pesquisar">
+        <svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.8"/><path d="M20 20l-4.1-4.1"/></svg>
+        <span>Pesquisar em tudo</span><kbd>Ctrl K</kbd>
+      </button>
+      <a class="timer-chip" id="timer-chip" href="#foco" hidden></a>
+      <button class="icon-btn bell" data-act="notif-toggle" aria-label="Notificações">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M6.2 9a5.8 5.8 0 0 1 11.6 0c0 6.2 2.7 7.6 2.7 7.6H3.5S6.2 15.2 6.2 9"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
+        <b id="bell-n" hidden>0</b>
+      </button>
+      <a class="top-av" id="top-avatar" href="#perfil" aria-label="Perfil e configurações"></a>
+    </header>
+    <main id="view" class="view" tabindex="-1">
+      <p class="boot">Carregando o Norte…</p>
+    </main>
+  </div>
+  <nav class="tabbar" id="tabbar" aria-label="Navegação rápida"></nav>
+  <div class="scrim" id="scrim"></div>
+</div>
+<aside class="drawer" id="notifs" hidden aria-label="Notificações"></aside>
+<div class="search-pop" id="search-pop" hidden></div>
+<div id="modal-root"></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
